@@ -1,0 +1,18 @@
+name: Publish generated resistor assets
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish generated assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create column-reader-3d-v1 generated/* \
+            --target "$GITHUB_SHA" \
+            --title "Column reader and synthetic 3D resistors" \
+            --notes-file generated/results.md
