@@ -15,7 +15,7 @@ import numpy as np
 from resistor_model.column_decode import decode_columns
 
 
-def run(model_dir: Path, images: list[Path], repeat=1):
+def run(model_dir: Path, images: list[Path], repeat=1, strict=False):
     from ai_edge_litert.interpreter import Interpreter
 
     info = json.loads((model_dir / "reader.json").read_text())
@@ -43,7 +43,7 @@ def run(model_dir: Path, images: list[Path], repeat=1):
         scan = decode_columns(*logits)
         row = {"file": str(path), "ambiguous": scan.ambiguous, **asdict(scan)}
         if info.get("architecture") == "horizontal_xl":
-            row["recommendation"] = scan.recommendation
+            row["recommendation"] = scan.strict_recommendation if strict else scan.recommendation
         if timings:
             row["warm_invoke_ms_p50_p95"] = np.percentile(timings, [50, 95]).tolist()
         yield row
@@ -52,6 +52,9 @@ def run(model_dir: Path, images: list[Path], repeat=1):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, required=True)
+    parser.add_argument(
+        "--strict", action="store_true", help="XL only, require top share above 0.9 for review"
+    )
     parser.add_argument("--repeat", type=int, default=1, help="include one warmup, time subsequent invokes")
     parser.add_argument("images", type=Path, nargs="+")
     for result in run(**vars(parser.parse_args())):

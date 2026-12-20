@@ -66,6 +66,8 @@ def _selection(rows, first):
     counts = Counter()
     for (truth, _, scan), start in zip(rows, first, strict=True):
         counts[scan.recommendation] += 1
+        if scan.strict_recommendation == "review_value":
+            counts["strict_review"] += 1
         if scan.sequence_support >= 0.5:
             counts["supported"] += 1
             counts["supported_exact"] += int(truth == scan.colors)
@@ -87,6 +89,9 @@ def _selection(rows, first):
         if scan.recommendation == "review_value":
             counts["review_scorable"] += 1
             counts["review_correct"] += int(correct)
+            if scan.strict_recommendation == "review_value":
+                counts["strict_scorable"] += 1
+                counts["strict_correct"] += int(correct)
     return dict(counts)
 
 
@@ -135,6 +140,9 @@ def main():
     parser.add_argument("--photos", type=Path)
     parser.add_argument("--compact", type=Path, default=Path("runs/real"))
     parser.add_argument("--xl", type=Path, default=Path("runs/xl"))
+    parser.add_argument(
+        "--compare-stripe", action="store_true", help="label the two input readers xl_v1 and stripe_xl"
+    )
     parser.add_argument("--split", choices=["val", "test"], default="val")
     args = parser.parse_args()
     ids = checked_splits(args.root)[args.split]
@@ -148,6 +156,11 @@ def main():
     for mode, data in datasets.items():
         report[mode] = benchmark(data, args.compact, args.xl)
         print(mode, len(data), {k: report[mode][k]["interval_exact"] for k in ("compact", "xl")}, flush=True)
+    if args.compare_stripe:
+        for row in report.values():
+            row["xl_v1"] = row.pop("compact")
+            row["stripe_xl"] = row.pop("xl")
+            row["stripe_tflite_vs_pytorch"] = row.pop("xl_tflite_vs_pytorch")
     (args.xl / f"{args.split}.json").write_text(json.dumps(report, indent=2) + "\n")
 
 

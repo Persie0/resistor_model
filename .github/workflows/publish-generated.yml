@@ -10,6 +10,7 @@ on:
         options:
           - column-reader-3d-v1
           - horizontal-xl-v1
+          - stripe-xl-v1
 permissions:
   contents: write
 jobs:
@@ -43,3 +44,18 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "Horizontal XL · 21.66 MB resistor body reader" \
             --notes-file generated/horizontal-xl/results.md
+      - name: Verify and package Stripe XL
+        if: inputs.bundle == 'stripe-xl-v1'
+        run: |
+          (cd generated/stripe-xl && sha256sum --check SHA256SUMS)
+          python3 .github/scripts/bundle_horizontal.py stripe-xl.zip --stripe
+      - name: Publish Stripe XL candidate
+        if: inputs.bundle == 'stripe-xl-v1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create stripe-xl-v1 stripe-xl.zip --prerelease \
+            generated/stripe-xl/{reader.tflite,reader.onnx,reader.json,best.pt,test.json,val.json,latency.json,paint.json,phone-768.zip,results.md,SHA256SUMS} \
+            --target "$GITHUB_SHA" \
+            --title "Stripe XL · color refinement and phone-style renders" \
+            --notes-file generated/stripe-xl/results.md

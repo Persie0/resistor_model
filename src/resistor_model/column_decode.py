@@ -54,6 +54,14 @@ class Scan:
         return "review_value"
 
     @property
+    def strict_recommendation(self):
+        """Require a larger share of legal evidence before suggesting a value."""
+        decision = self.recommendation
+        if decision == "review_value" and self.readings[0].share <= 0.9:
+            return "retake"
+        return decision
+
+    @property
     def ambiguous(self):
         # Flag a reversible spatial code even if a soft prior favors one end.
         return (

@@ -8,8 +8,8 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
-def bundle(path):
-    assets = Path("generated/horizontal-xl")
+def bundle(path, stripe=False):
+    assets = Path("generated/stripe-xl" if stripe else "generated/horizontal-xl")
     info = json.loads((assets / "reader.json").read_text())
     for fmt in ("onnx", "tflite"):
         digest = hashlib.sha256((assets / f"reader.{fmt}").read_bytes()).hexdigest()
@@ -30,19 +30,26 @@ def bundle(path):
         "best.pt",
         "latency.json",
         "test.json",
-        "v2-test.json",
+        "paint.json" if stripe else "v2-test.json",
         "val.json",
     ):
         files["runs/xl/" + name] = assets / name
-    for run in ("xa", "xb"):
-        for name in ("metrics.jsonl", "settings.json"):
-            files[f"runs/{run}/{name}"] = assets / "training" / run / name
     files["README.md"] = assets / "results.md"
-    files["benchmark.py"] = assets / "training/benchmark.py"
-    files["compare_v2.py"] = assets / "training/compare_v2.py"
+    files["benchmark.py"] = Path("generated/horizontal-xl/training/benchmark.py")
+    if stripe:
+        files["tests/test_stripe.py"] = Path("tests/test_stripe.py")
+        for run in ("stripe", "rendered", "phone"):
+            for ext in ("jsonl", "pt"):
+                name = f"training/{run}.{ext}"
+                files[name] = assets / name
+    else:
+        files["compare_v2.py"] = assets / "training/compare_v2.py"
+        for run in ("xa", "xb"):
+            for name in ("metrics.jsonl", "settings.json"):
+                files[f"runs/{run}/{name}"] = assets / "training" / run / name
     with ZipFile(path, "w") as archive:
         for name, source in sorted(files.items()):
-            entry = ZipInfo("horizontal-xl/" + name)
+            entry = ZipInfo(("stripe-xl/" if stripe else "horizontal-xl/") + name)
             entry.external_attr = 0o100644 << 16
             archive.writestr(entry, source.read_bytes(), compress_type=ZIP_DEFLATED, compresslevel=6)
     with ZipFile(path) as archive:
@@ -51,4 +58,4 @@ def bundle(path):
 
 
 if __name__ == "__main__":
-    bundle(Path(sys.argv[1]))
+    bundle(Path(sys.argv[1]), "--stripe" in sys.argv)

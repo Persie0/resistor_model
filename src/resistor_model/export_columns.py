@@ -19,7 +19,11 @@ from resistor_model.models.column_reader import OUTPUTS, ColumnReader
 def load_reader(path):
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
     settings = checkpoint["settings"]
-    if settings.get("architecture") in ("horizontal", "horizontal_xl"):
+    if settings.get("architecture") == "stripe_xl":
+        from resistor_model.models.stripe import StripeXL
+
+        reader = StripeXL(settings["weight"])
+    elif settings.get("architecture") in ("horizontal", "horizontal_xl"):
         from resistor_model.models.horizontal import HorizontalReader, HorizontalXL
 
         reader = HorizontalXL() if settings["architecture"] == "horizontal_xl" else HorizontalReader()
@@ -80,9 +84,12 @@ def export(checkpoint: Path, output: Path, lite=False, crops=()):
         "parity_inputs": len(inputs),
     }
     from resistor_model.models.horizontal import HorizontalXL
+    from resistor_model.models.stripe import StripeXL
 
-    if isinstance(model.reader, HorizontalXL):
+    if isinstance(model.reader, (HorizontalXL, StripeXL)):
         info["architecture"] = "horizontal_xl"
+        if isinstance(model.reader, StripeXL):
+            info["stripe_weight"] = model.reader.weight
         info["preprocessing"] = (
             "Tight horizontal body, resize to 256x64. Both orientations are scored internally."
         )

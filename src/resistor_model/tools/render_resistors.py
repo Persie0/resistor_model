@@ -36,6 +36,22 @@ PAINT = dict(
         ],
     )
 )
+# Fitted to median stripe RGB in the aligned and rres training partitions.
+# Values here are before lighting. Silver has no reliable real reference.
+PHONE_PAINT = {
+    "black": (31, 35, 38),
+    "brown": (90, 58, 48),
+    "red": (165, 59, 61),
+    "orange": (207, 114, 52),
+    "yellow": (203, 189, 60),
+    "green": (39, 121, 67),
+    "blue": (34, 96, 155),
+    "violet": (89, 73, 124),
+    "gray": (126, 134, 139),
+    "white": (229, 239, 251),
+    "gold": (156, 124, 66),
+    "silver": PAINT["silver"],
+}
 BODIES = [
     (221, 186, 139),
     (199, 157, 111),
@@ -203,6 +219,7 @@ def render(
     exposure=None,
     tilt=None,
     scale=None,
+    phone=False,
 ):
     h, w = size
     angle = rng.uniform(-180, 180) if angle is None else angle
@@ -229,7 +246,8 @@ def render(
     ids = np.zeros(size, np.uint8)
     ids[body] = 1
     ring = np.ones(len(axial), np.uint8)
-    paint = [part.body, part.body] + [PAINT[c] for c in part.colors]
+    palette = PHONE_PAINT if phone else PAINT
+    paint = [part.body, part.body] + [palette[c] for c in part.colors]
     for i, (start, end) in enumerate(part.edges):
         ring[(axial >= start) & (axial <= end)] = 2 + i
     ids[body] = ring
@@ -271,6 +289,11 @@ def render(
     rgb *= (2 ** (exposure / 2.2)) * np.array([1 + warm, rng.uniform(0.96, 1.04), 1 - warm])
     rgb = cv2.GaussianBlur(rgb, (9, 9), rng.uniform(0.42, 1.35))
     rgb += rng.normal(0, rng.uniform(1.0, 5.0), rgb.shape)
+    if phone:
+        # Simulate lens softness and the loss of detail when digital zoom
+        # resizes a small sensor crop. Preserve projected label coordinates.
+        ratio = rng.uniform(0.35, 1.0)
+        rgb = cv2.resize(cv2.resize(rgb, None, fx=ratio, fy=ratio, interpolation=cv2.INTER_AREA), (w, h))
     image = np.clip(rgb, 0, 255).astype(np.uint8)
     ann = {
         **_bounds(body),
@@ -279,6 +302,7 @@ def render(
         "bands": [{"color": color, **_bounds(ids == i + 2)} for i, color in enumerate(part.colors)],
     }
     scene = {
+        "phone": phone,
         "angle": angle,
         "tilt": tilt,
         "scale": scale,
@@ -379,6 +403,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--count", type=int, default=128)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--phone", action="store_true", help="use measured stripe palette and digital zoom")
     parser.add_argument("--mesh", action="store_true", help="also export the first 3-D part as GLB")
     parser.add_argument("--colors", type=lambda s: s.split(","), help="comma-separated, electrical order")
     parser.add_argument("--body", type=lambda s: tuple(bytes.fromhex(s)), help="RGB hex, e.g. 57AACC")
