@@ -57,8 +57,8 @@ def _corners(bbox: list[float] | tuple[float, ...]) -> np.ndarray:
     return np.asarray([[x1, y1], [x2, y1], [x2, y2], [x1, y2]], dtype=np.float32)
 
 
-def _transform_bbox(h: np.ndarray, bbox: list[float] | tuple[float, ...]) -> list[float]:
-    pts = cv2.perspectiveTransform(_corners(bbox)[None, :, :], h)[0]
+def _project_bounds(h: np.ndarray, points: np.ndarray) -> list[float]:
+    pts = cv2.perspectiveTransform(points[None, :, :], h)[0]
     return [float(pts[:, 0].min()), float(pts[:, 1].min()), float(pts[:, 0].max()), float(pts[:, 1].max())]
 
 
@@ -76,6 +76,7 @@ def rectify_resistor(
     longitudinal_margin: float = 0.30,
     transverse_margin: float = 1.2,
     jitter: dict[str, float] | None = None,
+    projected_body: list[float] | None = None,
 ) -> tuple[np.ndarray, list[dict]]:
     if not bands:
         raise ValueError("at least one band is required")
@@ -131,6 +132,7 @@ def rectify_resistor(
             v = np.array([-u[1], u[0]], dtype=np.float32)
         span_u_w, span_v_w = max_u - min_u, max_v - min_v
         cen_u = 0.5 * (min_u + max_u) + float(jitter.get("shift_u", 0.0)) * span_u_w
+        cen_u += float(jitter.get("source_shift_px", 0.0))
         cen_v = 0.5 * (min_v + max_v) + float(jitter.get("shift_v", 0.0)) * span_v_w
         half_u = 0.5 * span_u_w * float(jitter.get("scale_u", 1.0))
         half_v = 0.5 * span_v_w * float(jitter.get("scale_v", 1.0))
@@ -146,5 +148,13 @@ def rectify_resistor(
     dst = np.asarray([[0, 0], [out_w - 1, 0], [out_w - 1, out_h - 1], [0, out_h - 1]], dtype=np.float32)
     h = cv2.getPerspectiveTransform(src, dst)
     crop = cv2.warpPerspective(image, h, (out_w, out_h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    transformed = [{"color": b["color"], "bbox": _transform_bbox(h, b["bbox"])} for b in bands]
+    if projected_body is not None and body_points is not None:
+        projected_body[:] = _project_bounds(h, body_points)
+    transformed = []
+    for band in bands:
+        # Project the ring silhouette directly. A diagonal axis-aligned box
+        # grows by up to a body diameter when rotated back to horizontal.
+        polygon = band.get("polygon")
+        points = np.asarray(polygon, np.float32) if polygon is not None else _corners(band["bbox"])
+        transformed.append({"color": band["color"], "bbox": _project_bounds(h, points)})
     return crop, transformed

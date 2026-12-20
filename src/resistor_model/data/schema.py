@@ -12,6 +12,7 @@ from resistor_model.constants import COLOR_TO_INDEX
 class BandAnnotation:
     color: str
     bbox: tuple[float, float, float, float]
+    polygon: tuple[tuple[float, float], ...] | None = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "BandAnnotation":
@@ -21,7 +22,12 @@ class BandAnnotation:
         bbox = tuple(float(v) for v in data["bbox"])
         if len(bbox) != 4 or bbox[2] <= bbox[0] or bbox[3] <= bbox[1]:
             raise ValueError(f"invalid band bbox: {bbox}")
-        return cls(color=color, bbox=bbox)
+        polygon = data.get("polygon")
+        if polygon is not None:
+            polygon = tuple(tuple(map(float, p)) for p in polygon)
+            if len(polygon) < 3 or any(len(p) != 2 for p in polygon):
+                raise ValueError("invalid band polygon")
+        return cls(color=color, bbox=bbox, polygon=polygon)
 
 
 @dataclass(frozen=True)
@@ -31,6 +37,7 @@ class ResistorAnnotation:
     bbox: tuple[float, float, float, float] | None = None
     polygon: tuple[tuple[float, float], ...] | None = None
     body_annotation_type: str | None = None
+    first_band_index: int | None = None
 
     @classmethod
     def from_dict(cls, data: dict) -> "ResistorAnnotation":
@@ -53,7 +60,11 @@ class ResistorAnnotation:
             annotation_type = str(annotation_type)
             if annotation_type not in {"box", "polygon"}:
                 raise ValueError(f"invalid body_annotation_type: {annotation_type}")
+        first = data.get("first_band_index")
+        if first is not None and (not isinstance(first, int) or not 0 <= first < len(bands)):
+            raise ValueError("invalid first_band_index")
         return cls(
+            first_band_index=first,
             id=str(data["id"]), bands=bands, bbox=bbox,
             polygon=polygon, body_annotation_type=annotation_type,
         )
@@ -112,7 +123,12 @@ def write_manifest(rows: Iterable[ImageAnnotation], path: str | Path) -> None:
                         "bbox": list(r.bbox) if r.bbox else None,
                         "polygon": [list(point) for point in r.polygon] if r.polygon else None,
                         "body_annotation_type": r.body_annotation_type,
-                        "bands": [{"color": b.color, "bbox": list(b.bbox)} for b in r.bands],
+                        **({"first_band_index": r.first_band_index} if r.first_band_index is not None else {}),
+                        "bands": [
+                            {"color": b.color, "bbox": list(b.bbox),
+                             **({"polygon": b.polygon} if b.polygon else {})}
+                            for b in r.bands
+                        ],
                     }
                     for r in row.resistors
                 ],

@@ -7,5 +7,6 @@ checkpoints/
 *.pt
 *.pth
 *.onnx
-data/
+/data/
 .superpowers/
+*.egg-info/

@@ -40,6 +40,7 @@ class ResistorBandDataset(Dataset):
         hflip_prob: float = 0.5,
         vflip_prob: float = 0.5,
         jitter_strength: float = 1.0,
+        source_shift_px: float = 0.0,
     ) -> None:
         self.manifest_path = Path(manifest)
         self.image_root = Path(image_root) if image_root is not None else self.manifest_path.parent
@@ -50,6 +51,7 @@ class ResistorBandDataset(Dataset):
         self.geometric_augment = bool(geometric_augment)
         self.hflip_prob = float(hflip_prob)
         self.vflip_prob = float(vflip_prob)
+        self.source_shift_px = source_shift_px
         self.jitter_strength = float(jitter_strength)
         self.augmenter = PhotometricAugment(seed=seed) if augment else PhotometricAugment(probability=0.0, seed=seed)
         self.augmenter2 = PhotometricAugment(seed=seed + 100003) if augment else PhotometricAugment(probability=0.0, seed=seed + 100003)
@@ -114,14 +116,17 @@ class ResistorBandDataset(Dataset):
     def _to_tensor(rgb: np.ndarray) -> torch.Tensor:
         return torch.from_numpy(np.ascontiguousarray(rgb.transpose(2, 0, 1))).float()
 
-    def __getitem__(self, index: int) -> dict:
+    def _crop(self, index: int):
         ref = self.samples[index]
         path = self.image_root / ref.image
         bgr = cv2.imread(str(path), cv2.IMREAD_COLOR)
         if bgr is None:
             raise FileNotFoundError(f"could not read image: {path}")
-        bands = [{"color": band.color, "bbox": list(band.bbox)} for band in ref.resistor.bands]
+        bands = [{"color": band.color, "bbox": list(band.bbox), "polygon": band.polygon} for band in ref.resistor.bands]
         jitter = sample_rectify_jitter(self.geom_rng, self.jitter_strength) if self.geometric_augment else None
+        if self.source_shift_px:
+            jitter = {**(jitter or {}), "source_shift_px": self.source_shift_px}
+        body = []
         crop_bgr, transformed = rectify_resistor(
             bgr,
             bands,
@@ -129,9 +134,12 @@ class ResistorBandDataset(Dataset):
             resistor_polygon=[list(point) for point in ref.resistor.polygon] if ref.resistor.polygon else None,
             output_size=self.output_size,
             jitter=jitter,
+            projected_body=body,
         )
         rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB).astype(np.float32) / 255.0
         if self.geometric_augment:
+            if body:
+                transformed.append({"bbox": body})
             rgb, transformed = apply_flips(
                 rgb,
                 transformed,
@@ -139,7 +147,18 @@ class ResistorBandDataset(Dataset):
                 self.hflip_prob,
                 self.vflip_prob,
             )
-        targets = self._targets(transformed, self.output_size[1])
+            if body:
+                body = transformed.pop()["bbox"]
+        return rgb, transformed, body
+
+    def _sample_targets(self, ref, transformed, body):
+        return self._targets(transformed, self.output_size[1])
+
+    def __getitem__(self, index: int) -> dict:
+        ref = self.samples[index]
+        path = self.image_root / ref.image
+        rgb, transformed, body = self._crop(index)
+        targets = self._sample_targets(ref, transformed, body)
         out: dict = {
             "image": self._to_tensor(self.augmenter(rgb)),
             **targets,

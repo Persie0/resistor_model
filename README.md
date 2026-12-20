@@ -4,6 +4,10 @@ PyTorch training stack for **structured resistor color-band recognition**.
 
 Instead of treating each narrow band as an unrelated 2-D object, the pipeline rectifies each resistor to a horizontal crop and learns the bands as an ordered 1-D sequence.
 
+## 3-D training data and mobile column reader
+
+[Generate labeled 3-D resistors, train a 64×256 reader and export ONNX or LiteRT](docs/column_reader.md). This experimental path includes a compact CPU model, a full proposal model and a decoder for repeated colors and ambiguous directions. It uses separate commands and leaves the existing BandNet checkpoints compatible.
+
 ## Architecture
 
 1. Estimate the resistor long axis from the whole-resistor polygon when available, otherwise the whole-resistor box long axis, and only fall back to annotated band centers when no body annotation exists.

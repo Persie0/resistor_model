@@ -16,7 +16,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "torchvision>=0.17", "Pillow>=10"]
-export = ["onnx>=1.16", "onnxscript>=0.1"]
+export = ["onnx>=1.16", "onnxscript>=0.1", "onnxruntime>=1.18"]
+mesh = ["trimesh>=4"]
+lite = ["litert-torch>=0.11", "ai-edge-litert>=2.4"]
 resnet = ["torchvision>=0.17"]
 segmentation = ["torchvision>=0.17", "Pillow>=10"]
 detection = [
@@ -28,6 +30,11 @@ detection = [
 ]
 
 [project.scripts]
+resistor-render = "resistor_model.tools.render_resistors:main"
+resistor-read-crop = "resistor_model.tools.read_crop:main"
+resistor-train-columns = "resistor_model.train_columns:main"
+resistor-evaluate-columns = "resistor_model.evaluate_columns:main"
+resistor-export-columns = "resistor_model.export_columns:main"
 resistor-train = "resistor_model.train:main"
 resistor-evaluate = "resistor_model.evaluate:main"
 resistor-export = "resistor_model.export:main"
