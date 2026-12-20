@@ -42,6 +42,8 @@ def run(model_dir: Path, images: list[Path], repeat=1):
         logits = [interpreter.get_tensor(outputs[positions[k]]["index"])[0] for k in info["outputs"]]
         scan = decode_columns(*logits)
         row = {"file": str(path), "ambiguous": scan.ambiguous, **asdict(scan)}
+        if info.get("architecture") == "horizontal_xl":
+            row["recommendation"] = scan.recommendation
         if timings:
             row["warm_invoke_ms_p50_p95"] = np.percentile(timings, [50, 95]).tolist()
         yield row

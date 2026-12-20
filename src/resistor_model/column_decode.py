@@ -30,6 +30,28 @@ class Scan:
     centers: tuple[int, ...]
     readings: tuple[Reading, ...]
     retained_mass: float  # Pre-prior valid mass under the enumerated layouts.
+    sequence_support: float = 0.0  # Best layout weight times the selected color votes.
+
+    @property
+    def recommendation(self):
+        """Conservative review policy for XL. Never auto-accept a resistance."""
+        if self.sequence_support < 0.5 or not self.readings:
+            return "retake"
+        if self.ambiguous:
+            return "check_direction"
+        if self.readings[0].share <= 0.8 or self.retained_mass < 0.2:
+            return "retake"
+        nominal = decode_resistor(list(self.colors))
+        if not nominal.valid:
+            return "retake"
+        top = self.readings[0]
+        if (round(nominal.ohms, 8), nominal.tolerance_percent, nominal.tempco_ppm) != (
+            top.ohms,
+            top.tolerance_percent,
+            top.tempco_ppm,
+        ):
+            return "retake"
+        return "review_value"
 
     @property
     def ambiguous(self):
@@ -122,6 +144,7 @@ def decode_columns(seg, ctr, direction, count, *, series_bonus=0.0, direction_we
         return Scan((), (), (), 0.0)
     best = layouts[0][1]
     spatial = tuple(BAND_COLORS[votes[i].argmax()] for i in best)
+    support = float(layouts[0][0] * np.prod([votes[i].max() for i in best]))
     mass = 0.0
     totals = {}
     for layout_p, centers in layouts:
@@ -149,8 +172,8 @@ def decode_columns(seg, ctr, direction, count, *, series_bonus=0.0, direction_we
                 key = (round(reading.ohms, 8), reading.tolerance_percent, reading.tempco_ppm)
                 totals[key] = np.logaddexp(totals.get(key, -np.inf), score)
     if not totals:
-        return Scan(spatial, best, (), 0.0)
+        return Scan(spatial, best, (), 0.0, support)
     norm = np.logaddexp.reduce(list(totals.values()))
     ranked = sorted(totals, key=totals.get, reverse=True)
     top = tuple(Reading(*key, exp(totals[key] - norm)) for key in ranked[:3])
-    return Scan(spatial, best, top, mass)
+    return Scan(spatial, best, top, mass, support)

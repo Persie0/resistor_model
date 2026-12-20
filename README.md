@@ -4,6 +4,10 @@ PyTorch training stack for **structured resistor color-band recognition**.
 
 Instead of treating each narrow band as an unrelated 2-D object, the pipeline rectifies each resistor to a horizontal crop and learns the bands as an ordered 1-D sequence.
 
+## Horizontal XL for a segmented, rotated resistor
+
+[Download the 21.66 MB LiteRT reader, ONNX and PyTorch weights](https://github.com/Persie0/resistor_model/releases/tag/horizontal-xl-v1) or [read the accuracy report and training instructions](generated/horizontal-xl/results.md). Provide a tight RGB crop of the full body with its long axis horizontal. The model checks both orientations internally. It read every band in order on 51 of 79 tight test crops, compared with 44 for the compact reader.
+
 ## 3-D training data and mobile column reader
 
 [Generate labeled 3-D resistors, train a 64×256 reader and export ONNX or LiteRT](docs/column_reader.md). This experimental path includes a compact CPU model, a full proposal model and a decoder for repeated colors and ambiguous directions. It uses separate commands and leaves the existing BandNet checkpoints compatible.

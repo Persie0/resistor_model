@@ -61,7 +61,7 @@ class EncoderBlock(nn.Module):
         )
 
     def forward(self, x):
-        qkv = self.qkv(self.norm(x)).reshape(x.shape[0], 129, 3, 4, -1)
+        qkv = self.qkv(self.norm(x)).reshape(x.shape[0], x.shape[1], 3, 4, -1)
         q, k, v = qkv.permute(2, 0, 3, 1, 4).unbind(0)
         weights = ((q @ k.transpose(-2, -1)) * self.scale).softmax(dim=-1)
         mix = (self.drop(weights) @ v).transpose(1, 2).reshape_as(x)
@@ -112,12 +112,15 @@ class ColumnReader(nn.Module):
         self.direction = nn.Linear(width, 2)
         self.count = nn.Linear(width, 4)
 
-    def forward(self, rgb):
+    def encode(self, rgb):
         x = self.cnn(rgb)
         columns = self.pool(x) if self.pool is not None else x.mean(dim=2)
         context = self.context.expand(rgb.shape[0], -1, -1)
         sequence = torch.cat((context, columns.transpose(1, 2)), dim=1)
-        tokens = self.encoder(sequence + self.position)
+        return self.encoder(sequence + self.position)
+
+    def forward(self, rgb):
+        tokens = self.encode(rgb)
         local, global_ = tokens[:, 1:], tokens[:, 0]
         return {
             "seg": self.seg(local),

@@ -18,7 +18,13 @@ from resistor_model.models.column_reader import OUTPUTS, ColumnReader
 
 def load_reader(path):
     checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    reader = ColumnReader(**checkpoint["settings"])
+    settings = checkpoint["settings"]
+    if settings.get("architecture") in ("horizontal", "horizontal_xl"):
+        from resistor_model.models.horizontal import HorizontalReader, HorizontalXL
+
+        reader = HorizontalXL() if settings["architecture"] == "horizontal_xl" else HorizontalReader()
+    else:
+        reader = ColumnReader(**settings)
     reader.load_state_dict(checkpoint["model"])
     return reader.eval()
 
@@ -73,6 +79,15 @@ def export(checkpoint: Path, output: Path, lite=False, crops=()):
         "shapes": [list(t.shape) for t in model(sample)],
         "parity_inputs": len(inputs),
     }
+    from resistor_model.models.horizontal import HorizontalXL
+
+    if isinstance(model.reader, HorizontalXL):
+        info["architecture"] = "horizontal_xl"
+        info["preprocessing"] = (
+            "Tight horizontal body, resize to 256x64. Both orientations are scored internally."
+        )
+        info["parameters"] = sum(p.numel() for p in model.parameters())
+        info["decoder"] = {"direction_weight": 0.0, "series_bonus": 0.0}
     path = output / "reader.onnx"
     torch.onnx.export(
         model, sample, path, input_names=["image"], output_names=list(OUTPUTS), opset_version=18, dynamo=False

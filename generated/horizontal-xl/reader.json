@@ -1,0 +1,95 @@
+{
+  "input": "image",
+  "shape": [
+    1,
+    64,
+    256,
+    3
+  ],
+  "layout": "NHWC",
+  "dtype": "float32",
+  "range": [
+    0,
+    1
+  ],
+  "channels": "RGB",
+  "labels": [
+    "outside",
+    "body",
+    "black",
+    "brown",
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "blue",
+    "violet",
+    "gray",
+    "white",
+    "gold",
+    "silver"
+  ],
+  "direction": [
+    "left",
+    "right"
+  ],
+  "counts": [
+    3,
+    4,
+    5,
+    6
+  ],
+  "outputs": [
+    "seg",
+    "ctr",
+    "dir",
+    "cnt"
+  ],
+  "shapes": [
+    [
+      1,
+      128,
+      14
+    ],
+    [
+      1,
+      128
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      1,
+      4
+    ]
+  ],
+  "parity_inputs": 22,
+  "architecture": "horizontal_xl",
+  "preprocessing": "Tight horizontal body, resize to 256x64. Both orientations are scored internally.",
+  "parameters": 5317234,
+  "decoder": {
+    "direction_weight": 0.0,
+    "series_bonus": 0.0
+  },
+  "onnx_error": {
+    "seg": 8.255243301391602e-06,
+    "ctr": 4.5299530029296875e-06,
+    "dir": 3.948807716369629e-07,
+    "cnt": 2.0265579223632812e-06
+  },
+  "onnx_sha256": "f6c40c88caa0e57ee610f47f7445bc150811399562ec4e5fe01d8a99a5ee815e",
+  "tflite_positions": {
+    "seg": 0,
+    "ctr": 1,
+    "dir": 2,
+    "cnt": 3
+  },
+  "tflite_sha256": "e3ba159c033409ec8c08363313f22da5b59ab87c3a522998c9922d26a217f4b0",
+  "tflite_error": {
+    "seg": 1.6242265701293945e-05,
+    "ctr": 1.33514404296875e-05,
+    "dir": 2.041459083557129e-06,
+    "cnt": 4.0531158447265625e-06
+  }
+}

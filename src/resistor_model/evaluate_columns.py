@@ -14,6 +14,7 @@ from torch.utils.data import DataLoader
 from resistor_model.column_decode import decode_columns
 from resistor_model.constants import BAND_COLORS, COLOR_TO_INDEX
 from resistor_model.data.columns import ColumnDataset
+from resistor_model.data.horizontal import BodyCrops
 from resistor_model.decoder import decode_resistor
 from resistor_model.export_columns import load_reader
 from resistor_model.models.column_reader import OUTPUTS
@@ -81,10 +82,26 @@ def summarize(rows):
 
 
 @torch.inference_mode()
-def evaluate(root, checkpoint, split="val", mirror=False, series_bonus=0.0, direction_weight=0.0):
+def evaluate(
+    root,
+    checkpoint,
+    split="val",
+    mirror=False,
+    series_bonus=0.0,
+    direction_weight=0.0,
+    body_only=False,
+    photos=None,
+):
     reader = load_reader(checkpoint)
-    ids = checked_splits(root)
-    data = ColumnDataset(root / "manifest.jsonl", allowed_resistor_ids=ids[split])
+    if photos:
+        data = BodyCrops(photos, mode="direct", split=split)
+    else:
+        ids = checked_splits(root)
+        kwargs = {"allowed_resistor_ids": ids[split]}
+        path = root / "manifest.jsonl"
+        data = BodyCrops(path, mode="body", **kwargs) if body_only else ColumnDataset(path, **kwargs)
+    if not data:
+        raise ValueError(f"No data in {split}")
     rows = []
     for batch in DataLoader(data, 32):
         out = reader(batch["image"])
@@ -105,6 +122,7 @@ def evaluate(root, checkpoint, split="val", mirror=False, series_bonus=0.0, dire
             rows.append((truth, control, scan))
     return dict(
         split=split,
+        framing="direct" if photos else "body" if body_only else "legacy",
         mirror=mirror,
         series_bonus=series_bonus,
         direction_weight=direction_weight,
@@ -118,6 +136,9 @@ def main():
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--split", choices=["val", "test"], default="val")
+    framing = parser.add_mutually_exclusive_group()
+    framing.add_argument("--body-only", action="store_true", help="Tight body crops from annotated bodies")
+    framing.add_argument("--photos", type=Path, help="Pre-aligned crop manifest with explicit splits")
     parser.add_argument("--mirror", action="store_true")
     parser.add_argument("--series-bonus", type=float, default=0.0)
     parser.add_argument("--direction-weight", type=float, default=0.0)

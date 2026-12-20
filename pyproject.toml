@@ -30,6 +30,8 @@ detection = [
 ]
 
 [project.scripts]
+resistor-train-horizontal = "resistor_model.train_horizontal:main"
+resistor-import-body-crops = "resistor_model.tools.import_body_crops:main"
 resistor-render = "resistor_model.tools.render_resistors:main"
 resistor-read-crop = "resistor_model.tools.read_crop:main"
 resistor-train-columns = "resistor_model.train_columns:main"

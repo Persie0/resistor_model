@@ -1,0 +1,13 @@
+{
+  "sha256": "65772f1d0273defc542efbb63ca571d82febef1dd1488a2f6212278926d1eb26",
+  "body": {
+    "n": 79,
+    "count": 70,
+    "exact": 47
+  },
+  "direct": {
+    "n": 258,
+    "count": 223,
+    "exact": 121
+  }
+}

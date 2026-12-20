@@ -1,0 +1,12 @@
+{
+  "root": "data/rres-v4",
+  "init": "runs/repeat/best.pt",
+  "extra": null,
+  "photos": "data/extra/aligned.jsonl",
+  "extra_count": 900,
+  "seed": 138,
+  "batch_size": 48,
+  "epochs": 15,
+  "output": "runs/xb",
+  "combine": null
+}

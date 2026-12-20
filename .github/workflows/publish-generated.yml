@@ -1,6 +1,15 @@
 name: Publish generated resistor assets
 on:
   workflow_dispatch:
+    inputs:
+      bundle:
+        description: Release to publish
+        type: choice
+        required: true
+        default: column-reader-3d-v1
+        options:
+          - column-reader-3d-v1
+          - horizontal-xl-v1
 permissions:
   contents: write
 jobs:
@@ -8,11 +17,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Publish generated assets
+        with:
+          persist-credentials: false
+      - name: Publish column reader and synthetic 3D resistors
+        if: inputs.bundle == 'column-reader-3d-v1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create column-reader-3d-v1 generated/* \
+          gh release create column-reader-3d-v1 generated/*.* \
             --target "$GITHUB_SHA" \
             --title "Column reader and synthetic 3D resistors" \
             --notes-file generated/results.md
+      - name: Verify and package Horizontal XL
+        if: inputs.bundle == 'horizontal-xl-v1'
+        run: |
+          (cd generated/horizontal-xl && sha256sum --check SHA256SUMS)
+          python3 .github/scripts/bundle_horizontal.py horizontal-xl.zip
+      - name: Publish Horizontal XL
+        if: inputs.bundle == 'horizontal-xl-v1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create horizontal-xl-v1 horizontal-xl.zip \
+            generated/horizontal-xl/{reader.tflite,reader.onnx,reader.json,best.pt,test.json,v2-test.json,val.json,latency.json,results.md,SHA256SUMS} \
+            --target "$GITHUB_SHA" \
+            --title "Horizontal XL · 21.66 MB resistor body reader" \
+            --notes-file generated/horizontal-xl/results.md

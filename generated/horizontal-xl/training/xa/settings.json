@@ -1,0 +1,11 @@
+{
+  "root": "data/rres-v4",
+  "init": "runs/real/best.pt",
+  "extra": "data/extra/v8.jsonl",
+  "extra_count": 300,
+  "seed": 74,
+  "batch_size": 40,
+  "epochs": 20,
+  "output": "runs/xa",
+  "combine": null
+}
